@@ -5,7 +5,7 @@ functions = "netlify/functions"
 
 [[redirects]]
 from = "/api/*"
-to = "/.netlify/functions/mock-api?route=:splat"
+to = "/.netlify/functions/mock-api/:splat"
 status = 200
 force = true
 
