@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://telco-smsc-sandbox.netlify.app/sitemap.xml
