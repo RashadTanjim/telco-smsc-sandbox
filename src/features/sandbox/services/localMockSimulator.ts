@@ -2,8 +2,8 @@ import type { ApiTemplate, RequestExecutionResult } from "../types";
 
 const DELIVERY_STATES = ["Delivered", "UnDelivered", "Delivery Pending"];
 const ROBI_STATUS_TEXT = ["Successfully transmitted", "Undelivered", "Delivery pending"];
-const US_CARRIERS = ["verizon", "att", "tmobile", "uscellular"];
-const US_DELIVERY_STATES = ["DELIVERED", "UNDELIVERED", "PENDING"];
+const ATT_CARRIER = "att";
+const ATT_DELIVERY_STATES = ["DELIVERED", "UNDELIVERED", "PENDING"];
 
 const localResponse = (
   statusCode: number,
@@ -404,15 +404,32 @@ const handleRobiBalance = (
   });
 };
 
-const usUnauthorized = (): RequestExecutionResult => {
+const attUnauthorized = (): RequestExecutionResult => {
   return localResponse(401, "Unauthorized", {
     status: "FAILED",
-    errorCode: "US1501",
+    errorCode: "ATT1501",
     description: "Invalid or expired access token",
   });
 };
 
-const handleUsToken = (payload: Record<string, unknown>): RequestExecutionResult => {
+const normalizedAttCarrier = (value: unknown): string => {
+  const carrier = asString(value).toLowerCase();
+  return carrier || ATT_CARRIER;
+};
+
+const ensureAttCarrier = (value: unknown): RequestExecutionResult | null => {
+  const carrier = normalizedAttCarrier(value);
+  if (carrier !== ATT_CARRIER) {
+    return localResponse(400, "Bad Request", {
+      status: "FAILED",
+      errorCode: "ATT1510",
+      description: "Unsupported carrier. AT&T SMSC mock accepts carrier='att' only.",
+    });
+  }
+  return null;
+};
+
+const handleAttToken = (payload: Record<string, unknown>): RequestExecutionResult => {
   if (
     !asString(payload.username) ||
     !asString(payload.password) ||
@@ -421,7 +438,7 @@ const handleUsToken = (payload: Record<string, unknown>): RequestExecutionResult
   ) {
     return localResponse(400, "Bad Request", {
       status: "FAILED",
-      errorCode: "US1505",
+      errorCode: "ATT1505",
       description: "Missing required authentication parameter",
     });
   }
@@ -429,34 +446,37 @@ const handleUsToken = (payload: Record<string, unknown>): RequestExecutionResult
   return localResponse(200, "OK", {
     status: "SUCCESS",
     tokenType: "Bearer",
-    accessToken: `us-access-${randomDigits(24)}`,
-    refreshToken: `us-refresh-${randomDigits(24)}`,
+    accessToken: `att-access-${randomDigits(24)}`,
+    refreshToken: `att-refresh-${randomDigits(24)}`,
     expiresIn: 3600,
     scope: "sms.submit sms.status account.balance",
   });
 };
 
-const handleUsSendSms = (
+const handleAttSendSms = (
   headers: Record<string, string>,
   payload: Record<string, unknown>,
 ): RequestExecutionResult => {
   const token = bearerToken(headers);
   if (!token || token.includes("expired")) {
-    return usUnauthorized();
+    return attUnauthorized();
+  }
+
+  const carrierValidation = ensureAttCarrier(payload.carrier);
+  if (carrierValidation) {
+    return carrierValidation;
   }
 
   const recipients = asArray(payload.msisdn);
   const accountId = asString(payload.accountId);
   const senderId = asString(payload.senderId);
   const content = asString(payload.content);
-  const carrier = asString(payload.carrier).toLowerCase();
-  const normalizedCarrier = US_CARRIERS.includes(carrier) ? carrier : "verizon";
   const clientMessageId = asString(payload.clientMessageId) || "demo";
 
   if (!accountId || !senderId || !content || recipients.length === 0) {
     return localResponse(400, "Bad Request", {
       status: "FAILED",
-      errorCode: "US1505",
+      errorCode: "ATT1505",
       description: "Missing required message parameter",
       clientMessageId,
     });
@@ -469,10 +489,10 @@ const handleUsSendSms = (
 
   return localResponse(200, "OK", {
     status: "SUCCESS",
-    description: "Message accepted by US SMSC mock gateway",
+    description: "Message accepted by AT&T SMSC mock gateway",
     accountId,
-    carrier: normalizedCarrier,
-    providerMessageId: `USSMS${nowCompact()}${randomDigits(6)}`,
+    carrier: ATT_CARRIER,
+    providerMessageId: `ATTSMS${nowCompact()}${randomDigits(6)}`,
     clientMessageId,
     segmentCount,
     msgCount,
@@ -485,34 +505,37 @@ const handleUsSendSms = (
   });
 };
 
-const handleUsStatus = (
+const handleAttStatus = (
   headers: Record<string, string>,
   url: URL,
 ): RequestExecutionResult => {
   const token = bearerToken(headers);
   if (!token || token.includes("expired")) {
-    return usUnauthorized();
+    return attUnauthorized();
+  }
+
+  const carrierValidation = ensureAttCarrier(url.searchParams.get("carrier"));
+  if (carrierValidation) {
+    return carrierValidation;
   }
 
   const providerMessageId = asString(url.searchParams.get("providerMessageId"));
   const msisdn = asString(url.searchParams.get("msisdn"));
-  const carrier = asString(url.searchParams.get("carrier")).toLowerCase();
-  const normalizedCarrier = US_CARRIERS.includes(carrier) ? carrier : "verizon";
 
   if (!providerMessageId || !msisdn) {
     return localResponse(400, "Bad Request", {
       status: "FAILED",
-      errorCode: "US1505",
+      errorCode: "ATT1505",
       description: "Missing required status lookup parameter",
     });
   }
 
-  const deliveryStatus = randomFrom(US_DELIVERY_STATES, "DELIVERED");
+  const deliveryStatus = randomFrom(ATT_DELIVERY_STATES, "DELIVERED");
   const isFinal = deliveryStatus !== "PENDING";
 
   return localResponse(200, "OK", {
     status: "SUCCESS",
-    carrier: normalizedCarrier,
+    carrier: ATT_CARRIER,
     providerMessageId,
     msisdn,
     deliveryStatus,
@@ -524,20 +547,20 @@ const handleUsStatus = (
   });
 };
 
-const handleUsBalance = (
+const handleAttBalance = (
   headers: Record<string, string>,
   url: URL,
 ): RequestExecutionResult => {
   const token = bearerToken(headers);
   if (!token || token.includes("expired")) {
-    return usUnauthorized();
+    return attUnauthorized();
   }
 
   const accountId = asString(url.searchParams.get("accountId"));
   if (!accountId) {
     return localResponse(400, "Bad Request", {
       status: "FAILED",
-      errorCode: "US1505",
+      errorCode: "ATT1505",
       description: "Missing accountId parameter",
     });
   }
@@ -776,20 +799,26 @@ export const simulateLocalMockResponse = (
       return handleTeletalk(payload);
     }
 
-    if (path.endsWith("/api/us-smsc/v1/auth/token")) {
-      return handleUsToken(payload);
+    if (path.endsWith("/api/att-smsc/v1/auth/token") || path.endsWith("/api/us-smsc/v1/auth/token")) {
+      return handleAttToken(payload);
     }
 
-    if (path.endsWith("/api/us-smsc/v1/messages/send")) {
-      return handleUsSendSms(headers, payload);
+    if (path.endsWith("/api/att-smsc/v1/messages/send") || path.endsWith("/api/us-smsc/v1/messages/send")) {
+      return handleAttSendSms(headers, payload);
     }
 
-    if (path.endsWith("/api/us-smsc/v1/messages/status")) {
-      return handleUsStatus(headers, url);
+    if (
+      path.endsWith("/api/att-smsc/v1/messages/status") ||
+      path.endsWith("/api/us-smsc/v1/messages/status")
+    ) {
+      return handleAttStatus(headers, url);
     }
 
-    if (path.endsWith("/api/us-smsc/v1/accounts/balance")) {
-      return handleUsBalance(headers, url);
+    if (
+      path.endsWith("/api/att-smsc/v1/accounts/balance") ||
+      path.endsWith("/api/us-smsc/v1/accounts/balance")
+    ) {
+      return handleAttBalance(headers, url);
     }
 
     return localResponse(404, "Not Found", {

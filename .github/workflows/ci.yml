@@ -94,10 +94,10 @@ jobs:
               expectStatus: 200,
             },
             {
-              name: 'us token',
+              name: 'att token',
               event: {
                 httpMethod: 'POST',
-                queryStringParameters: { route: 'us-smsc/v1/auth/token' },
+                queryStringParameters: { route: 'att-smsc/v1/auth/token' },
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
                   username: 'demo',

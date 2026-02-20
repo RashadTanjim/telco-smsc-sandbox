@@ -19,7 +19,7 @@ Supported providers:
 - Robi adaReach (latest token-based API)
 - Robi adaReach (legacy V2 style endpoints)
 - Teletalk (CHUNK SMS)
-- United States Telco SMSC (mock API suite)
+- AT&T SMSC (USA mock API suite)
 
 ## High-Level Architecture
 
@@ -98,12 +98,12 @@ npm run dev:netlify
 
 - `POST /api/teletalk/jlinktbls.php`
 
-### United States Telco SMSC (Mock)
+### AT&T SMSC (USA Mock)
 
-- `POST /api/us-smsc/v1/auth/token`
-- `POST /api/us-smsc/v1/messages/send`
-- `GET /api/us-smsc/v1/messages/status`
-- `GET /api/us-smsc/v1/accounts/balance`
+- `POST /api/att-smsc/v1/auth/token`
+- `POST /api/att-smsc/v1/messages/send`
+- `GET /api/att-smsc/v1/messages/status`
+- `GET /api/att-smsc/v1/accounts/balance`
 
 ## Documentation Pack
 

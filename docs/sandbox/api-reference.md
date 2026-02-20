@@ -81,23 +81,25 @@ Supported `op` values:
 - `STATUS`: returns message status payload
 - `BALANCE`: returns credit details
 
-### United States Telco SMSC (Mock)
+### AT&T SMSC (USA Mock)
 
-- `POST /api/us-smsc/v1/auth/token`
+- `POST /api/att-smsc/v1/auth/token`
 Body: `username`, `password`, `clientId`, `clientSecret`
 Response: `accessToken`, `refreshToken`, `expiresIn`, `scope`
 
-- `POST /api/us-smsc/v1/messages/send`
+- `POST /api/att-smsc/v1/messages/send`
 Header: `Authorization: Bearer <accessToken>`
-Body: `accountId`, `carrier`, `senderId`, `msisdn[]`, `content`, `clientMessageId`
+Body: `accountId`, `senderId`, `msisdn[]`, `content`, `clientMessageId`, optional `carrier=att`
 
-- `GET /api/us-smsc/v1/messages/status`
+- `GET /api/att-smsc/v1/messages/status`
 Header: `Authorization: Bearer <accessToken>`
-Query: `carrier`, `providerMessageId`, `msisdn`
+Query: `providerMessageId`, `msisdn`, optional `carrier=att`
 
-- `GET /api/us-smsc/v1/accounts/balance`
+- `GET /api/att-smsc/v1/accounts/balance`
 Header: `Authorization: Bearer <accessToken>`
 Query: `accountId`
+
+Legacy compatibility aliases are still accepted: `/api/us-smsc/v1/*`.
 
 ## Error Behavior
 
@@ -129,7 +131,7 @@ curl "http://localhost:8888/api/robi/balance?username=demo" \
 ```
 
 ```bash
-curl -X POST http://localhost:8888/api/us-smsc/v1/auth/token \
+curl -X POST http://localhost:8888/api/att-smsc/v1/auth/token \
   -H "Content-Type: application/json" \
   -d '{"username":"demo","password":"demo","clientId":"demo","clientSecret":"demo"}'
 ```
