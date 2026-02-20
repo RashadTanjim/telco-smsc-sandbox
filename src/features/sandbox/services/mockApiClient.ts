@@ -30,7 +30,20 @@ export const executeTemplateRequest = async (
 
     const contentType = response.headers.get("content-type") ?? "";
     const looksHtml = contentType.includes("text/html") || responseText.trimStart().startsWith("<");
-    if (response.status === 404 || looksHtml) {
+    const looksLikeRouteMappingError = (() => {
+      if (response.status !== 400) {
+        return false;
+      }
+
+      try {
+        const parsed = JSON.parse(responseText) as { error?: unknown };
+        return parsed.error === "Missing route query parameter";
+      } catch {
+        return false;
+      }
+    })();
+
+    if (response.status === 404 || looksHtml || looksLikeRouteMappingError) {
       return simulateLocalMockResponse(template, endpoint, headers, payloadValue);
     }
 

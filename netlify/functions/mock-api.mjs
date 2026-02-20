@@ -140,10 +140,92 @@ const banglalinkResponse = (code, description, fields = {}) => ({
   },
 });
 
-const resolveRoute = (event) =>
-  cleanString(event.queryStringParameters?.route)
+const normalizeRoute = (value) =>
+  cleanString(value)
     .replace(/^\/+|\/+$/g, "")
     .toLowerCase();
+
+const routeFromPath = (pathValue) => {
+  const path = cleanString(pathValue);
+  if (!path) {
+    return "";
+  }
+
+  const lowerPath = path.toLowerCase();
+  const apiPrefix = "/api/";
+  const fnPrefix = "/.netlify/functions/mock-api/";
+
+  if (lowerPath.startsWith(apiPrefix)) {
+    return normalizeRoute(path.slice(apiPrefix.length));
+  }
+
+  if (lowerPath.startsWith(fnPrefix)) {
+    return normalizeRoute(path.slice(fnPrefix.length));
+  }
+
+  return "";
+};
+
+const routeFromRawUrl = (rawUrl) => {
+  const value = cleanString(rawUrl);
+  if (!value) {
+    return "";
+  }
+
+  try {
+    const parsedUrl = new URL(value);
+    const routeFromQuery = normalizeRoute(parsedUrl.searchParams.get("route"));
+    if (routeFromQuery) {
+      return routeFromQuery;
+    }
+    return routeFromPath(parsedUrl.pathname);
+  } catch {
+    return routeFromPath(value);
+  }
+};
+
+const getHeader = (headers, key) => {
+  if (!headers || typeof headers !== "object") {
+    return "";
+  }
+
+  const entry = Object.entries(headers).find(([name]) => name.toLowerCase() === key.toLowerCase());
+  return typeof entry?.[1] === "string" ? entry[1] : "";
+};
+
+const resolveRoute = (event) => {
+  const routeFromQuery = normalizeRoute(event.queryStringParameters?.route);
+  if (routeFromQuery) {
+    return routeFromQuery;
+  }
+
+  const routeFromMultiQuery = normalizeRoute(event.multiValueQueryStringParameters?.route?.[0]);
+  if (routeFromMultiQuery) {
+    return routeFromMultiQuery;
+  }
+
+  const routeFromUrl = routeFromRawUrl(event.rawUrl);
+  if (routeFromUrl) {
+    return routeFromUrl;
+  }
+
+  const routeCandidates = [
+    event.path,
+    event.rawPath,
+    getHeader(event.headers, "x-original-uri"),
+    getHeader(event.headers, "x-forwarded-uri"),
+    getHeader(event.headers, "x-nf-original-pathname"),
+  ];
+
+  for (const candidate of routeCandidates) {
+    const resolved = routeFromPath(candidate);
+    if (resolved) {
+      return resolved;
+    }
+  }
+
+  return "";
+};
 
 const removeRouteFromQuery = (query) => {
   if (!query) {
