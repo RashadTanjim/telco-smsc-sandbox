@@ -9,7 +9,7 @@ export const ProviderCoverageSection = ({ providers }: ProviderCoverageSectionPr
     <section className="providers" id="providers">
       <div className="section-head">
         <p className="eyebrow">Coverage</p>
-        <h2>APIs Read From Your Docs</h2>
+        <h2>APIs Read From Telco Docs</h2>
       </div>
       <div className="provider-grid">
         {providers.map((provider) => (

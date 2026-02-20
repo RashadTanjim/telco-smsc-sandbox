@@ -1,5 +1,6 @@
 import type { ApiTemplate, RequestExecutionResult } from "../types";
 import { formatMaybeJson, hasHeader, parseHeadersInput, parsePayloadInput } from "../utils/json";
+import { simulateLocalMockResponse } from "./localMockSimulator";
 
 export const executeTemplateRequest = async (
   template: ApiTemplate,
@@ -8,6 +9,8 @@ export const executeTemplateRequest = async (
   payloadInput: string,
 ): Promise<RequestExecutionResult> => {
   const headers = parseHeadersInput(headersInput);
+  const payloadValue = template.method === "POST" ? parsePayloadInput(payloadInput) : {};
+
   const requestInit: RequestInit = {
     method: template.method,
     headers,
@@ -18,15 +21,24 @@ export const executeTemplateRequest = async (
       headers["Content-Type"] = "application/json";
     }
 
-    const payload = parsePayloadInput(payloadInput);
-    requestInit.body = JSON.stringify(payload);
+    requestInit.body = JSON.stringify(payloadValue);
   }
 
-  const response = await fetch(endpoint, requestInit);
-  const responseText = await response.text();
+  try {
+    const response = await fetch(endpoint, requestInit);
+    const responseText = await response.text();
 
-  return {
-    statusLine: `${response.status} ${response.statusText}`,
-    responseOutput: formatMaybeJson(responseText),
-  };
+    const contentType = response.headers.get("content-type") ?? "";
+    const looksHtml = contentType.includes("text/html") || responseText.trimStart().startsWith("<");
+    if (response.status === 404 || looksHtml) {
+      return simulateLocalMockResponse(template, endpoint, headers, payloadValue);
+    }
+
+    return {
+      statusLine: `${response.status} ${response.statusText}`,
+      responseOutput: formatMaybeJson(responseText),
+    };
+  } catch {
+    return simulateLocalMockResponse(template, endpoint, headers, payloadValue);
+  }
 };

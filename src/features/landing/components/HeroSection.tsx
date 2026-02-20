@@ -3,7 +3,7 @@ export const HeroSection = () => {
     <header className="hero" id="home">
       <div className="hero-content">
         <p className="eyebrow">Telco SMSC Sandbox</p>
-        <h1>Landing Page + Netlify API Mock Playground</h1>
+        <h1>Telco SMSC Mock Sandbox Playground</h1>
         <p className="hero-copy">
           This sandbox mirrors the request/response style of GP, Banglalink, Robi, and Teletalk SMS
           gateway APIs so you can test flows before integrating real operator credentials.

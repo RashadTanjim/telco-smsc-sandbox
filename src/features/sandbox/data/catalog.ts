@@ -3,7 +3,7 @@ import type { ApiTemplate, ProviderSummary } from "../types";
 export const providerSummaries: ProviderSummary[] = [
   {
     provider: "Grameenphone (GP CMP v3)",
-    docFile: "docs/mno/GP - V3_GPCMP api document_V3(JSON format).pdf",
+    docFile: "GP - V3_GPCMP",
     baseEndpoint: "/api/gp/ecmapigw.v3",
     authStyle: "Username + password in JSON body (apicode driven)",
     supportedOperations: [
@@ -15,7 +15,7 @@ export const providerSummaries: ProviderSummary[] = [
   },
   {
     provider: "Banglalink Corporate BulkSMS",
-    docFile: "docs/mno/BANGLALINK - Corporate-BulkSMS-API-v1.0.pdf",
+    docFile: "BANGLALINK - Corporate-BulkSMS-API",
     baseEndpoint: "/api/banglalink/smsapigw",
     authStyle: "Username + password in JSON body (apicode driven)",
     supportedOperations: [
@@ -27,21 +27,21 @@ export const providerSummaries: ProviderSummary[] = [
   },
   {
     provider: "Robi adaReach (Latest)",
-    docFile: "docs/mno/ROBI - adaReach API SMS Latest.pdf",
+    docFile: "ROBI - adaReach API SMS",
     baseEndpoint: "/api/robi/*",
     authStyle: "Bearer token flow (/auth/tokens + Authorization header)",
     supportedOperations: ["Token generation", "Send SMS", "DLR status", "Wallet balance"],
   },
   {
     provider: "Robi adaReach (Legacy V2)",
-    docFile: "docs/mno/ROBI - adaReach - API Specs for Sending Business SMS V2.pdf",
+    docFile: "ROBI - adaReach - API Specs for Sending Business SMS",
     baseEndpoint: "/api/robi-v2/*",
     authStyle: "Username/password with legacy method-style endpoints",
     supportedOperations: ["SendTextMessage", "SendTextMultiMessage", "GetMessageStatus"],
   },
   {
     provider: "Teletalk CHUNK SMS",
-    docFile: "docs/mno/TELETALK - CHUNK SMS.docx",
+    docFile: "TELETALK - CHUNK SMS",
     baseEndpoint: "/api/teletalk/jlinktbls.php",
     authStyle: "JSON body with op + user/pass + keys",
     supportedOperations: ["SMS", "STATUS", "BALANCE"],
