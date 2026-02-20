@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  pull_request:
+    branches: ["**"]
+  push:
+    branches: ["master", "main"]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-build:
+    name: Lint and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  mock-api-smoke:
+    name: Mock API Smoke Test
+    runs-on: ubuntu-latest
+    needs: lint-and-build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Smoke Test Netlify Mock Function
+        run: |
+          node --input-type=module <<'NODE'
+          import { handler } from './netlify/functions/mock-api.mjs';
+
+          const checks = [
+            {
+              name: 'gp',
+              event: {
+                httpMethod: 'POST',
+                queryStringParameters: { route: 'gp/ecmapigw.v3' },
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  username: 'demo',
+                  password: 'demo',
+                  apicode: '3',
+                  clienttransid: 'abc123',
+                }),
+              },
+              expectStatus: 200,
+            },
+            {
+              name: 'robi token',
+              event: {
+                httpMethod: 'POST',
+                queryStringParameters: { route: 'robi/auth/tokens' },
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ username: 'demo', password: 'secret' }),
+              },
+              expectStatus: 200,
+            },
+            {
+              name: 'teletalk balance',
+              event: {
+                httpMethod: 'POST',
+                queryStringParameters: { route: 'teletalk/jlinktbls.php' },
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ op: 'BALANCE', user: 'u', pass: 'p' }),
+              },
+              expectStatus: 200,
+            },
+          ];
+
+          for (const check of checks) {
+            const result = await handler(check.event);
+            if (result.statusCode !== check.expectStatus) {
+              throw new Error(`${check.name} failed: expected ${check.expectStatus}, got ${result.statusCode}`);
+            }
+            const payload = JSON.parse(result.body);
+            if (!payload || typeof payload !== 'object') {
+              throw new Error(`${check.name} failed: invalid JSON payload`);
+            }
+          }
+
+          console.log('Mock API smoke test passed.');
+          NODE
