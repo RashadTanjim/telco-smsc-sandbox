@@ -1,89 +1,128 @@
-# Telco SMSC Sandbox (React + Netlify)
+# Telco SMSC Sandbox
 
-A deploy-ready React sandbox that mocks the SMS gateway APIs described in your `docs/` folder:
+Enterprise-structured React + Netlify mock platform for testing telecom SMS API integrations before going live with operator credentials.
 
-- Grameenphone CMP v3
-- Banglalink Corporate BulkSMS
-- Robi adaReach (latest token-based)
-- Robi adaReach legacy V2 methods
-- Teletalk CHUNK SMS
+## What This Project Provides
 
-The app includes:
+- Landing page with operator coverage overview.
+- Interactive API sandbox (request template picker + editable payload/headers + live response panel).
+- Mocked operator APIs using Netlify Functions.
+- Production-ready deployment configuration for Netlify.
+- Repository documentation for architecture, API contracts, and run operations.
 
-- A landing page
-- Provider coverage cards
-- An interactive API sandbox with request templates
-- Netlify Function-backed mock routes (`/api/*`) with realistic JSON responses
+## Operator API Coverage
 
-## Tech Stack
+The sandbox behavior is implemented from source specs stored in `docs/mno/` and extracted references in `docs/extracted/`.
 
-- React + TypeScript + Vite
-- Netlify Functions (single router function)
-- Netlify redirects for `/api/*`
+Supported providers:
 
-## Project Structure
+- Grameenphone (CMP v3)
+- Banglalink (Corporate BulkSMS)
+- Robi adaReach (latest token-based API)
+- Robi adaReach (legacy V2 style endpoints)
+- Teletalk (CHUNK SMS)
 
-- `src/App.tsx`: landing page + sandbox UI
-- `src/apiTemplates.ts`: request presets and provider metadata
-- `netlify/functions/mock-api.mjs`: mock API router + handlers
-- `netlify.toml`: build config + API redirects
-- `docs/`: original operator docs
+## High-Level Architecture
 
-## Run Locally
+```text
+React (Vite) SPA
+  -> /api/* calls
+     -> Netlify redirect
+        -> /.netlify/functions/mock-api?route=:splat
+           -> provider-specific mock response
+```
 
-1. Install dependencies:
+Frontend source is feature-oriented:
+
+```text
+src/
+  app/
+  features/
+    landing/
+    sandbox/
+  shared/
+```
+
+## Quick Start
+
+### 1. Install
 
 ```bash
 npm install
 ```
 
-2. Start React UI only:
+### 2. Run Frontend Only
 
 ```bash
 npm run dev
 ```
 
-3. Start with Netlify function routing (`/api/*` works locally):
+### 3. Run With Netlify Functions (recommended)
 
 ```bash
 npm run dev:netlify
 ```
 
-## Build
+## Scripts
 
-```bash
-npm run build
-```
+- `npm run dev`: Start Vite dev server.
+- `npm run dev:netlify`: Run Netlify local dev (includes function routing).
+- `npm run lint`: Lint source code.
+- `npm run build`: Type-check and build production assets.
+- `npm run preview`: Preview Vite production build locally.
 
-## Deploy To Netlify
+## Mock Endpoints
 
-1. Push this repo to GitHub.
-2. In Netlify, create a new site from the repo.
-3. Build settings are auto-read from `netlify.toml`:
-   - Build command: `npm run build`
-   - Publish directory: `dist`
-   - Functions directory: `netlify/functions`
-4. Deploy.
-
-After deploy, the sandbox UI and mocked API endpoints are live under your Netlify domain.
-
-## Mocked Endpoints
-
-All below are available via your deployed domain (for example `https://your-site.netlify.app`).
+### GP
 
 - `POST /api/gp/ecmapigw.v3`
+
+### Banglalink
+
 - `POST /api/banglalink/smsapigw`
+
+### Robi (Latest)
+
 - `POST /api/robi/auth/tokens`
 - `POST /api/robi/auth/token/refresh`
 - `POST /api/robi/sms/send`
 - `GET /api/robi/sms/status`
 - `GET /api/robi/balance`
+
+### Robi (Legacy V2)
+
 - `GET|POST /api/robi-v2/SendTextMessage`
 - `GET|POST /api/robi-v2/SendTextMultiMessage`
 - `GET|POST /api/robi-v2/GetMessageStatus`
+
+### Teletalk
+
 - `POST /api/teletalk/jlinktbls.php`
+
+## Documentation Pack
+
+- `docs/sandbox/README.md`
+- `docs/sandbox/api-reference.md`
+- `docs/sandbox/architecture.md`
+- `docs/sandbox/runbook.md`
+
+## Deployment (Netlify)
+
+`netlify.toml` already defines:
+
+- Build command: `npm run build`
+- Publish directory: `dist`
+- Function directory: `netlify/functions`
+- API redirect and SPA fallback redirect
+
+Deployment steps:
+
+1. Push this repository to GitHub.
+2. Connect repository in Netlify.
+3. Confirm settings detected from `netlify.toml`.
+4. Deploy.
 
 ## Notes
 
-- Responses are deterministic in format and randomized in sample values.
-- This is a sandbox/mock layer only, not a pass-through to live operator APIs.
+- This repository is a mock/sandbox implementation, not a production SMS sender.
+- Operator sample credentials in templates are placeholders from documentation examples.
