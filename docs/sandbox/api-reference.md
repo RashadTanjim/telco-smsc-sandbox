@@ -81,6 +81,24 @@ Supported `op` values:
 - `STATUS`: returns message status payload
 - `BALANCE`: returns credit details
 
+### United States Telco SMSC (Mock)
+
+- `POST /api/us-smsc/v1/auth/token`
+Body: `username`, `password`, `clientId`, `clientSecret`
+Response: `accessToken`, `refreshToken`, `expiresIn`, `scope`
+
+- `POST /api/us-smsc/v1/messages/send`
+Header: `Authorization: Bearer <accessToken>`
+Body: `accountId`, `carrier`, `senderId`, `msisdn[]`, `content`, `clientMessageId`
+
+- `GET /api/us-smsc/v1/messages/status`
+Header: `Authorization: Bearer <accessToken>`
+Query: `carrier`, `providerMessageId`, `msisdn`
+
+- `GET /api/us-smsc/v1/accounts/balance`
+Header: `Authorization: Bearer <accessToken>`
+Query: `accountId`
+
 ## Error Behavior
 
 Common simulated failure behaviors:
@@ -96,16 +114,22 @@ Common simulated failure behaviors:
 ```bash
 curl -X POST http://localhost:8888/api/gp/ecmapigw.v3 \
   -H "Content-Type: application/json" \
-  -d '{"username":"demo","password":"demo","apicode":"3","clienttransid":"abc123"}'
+  -d '{"username":"demo","password":"demo","apicode":"3","clienttransid":"demo"}'
 ```
 
 ```bash
 curl -X POST http://localhost:8888/api/robi/auth/tokens \
   -H "Content-Type: application/json" \
-  -d '{"username":"demo","password":"secret"}'
+  -d '{"username":"demo","password":"demo"}'
 ```
 
 ```bash
-curl "http://localhost:8888/api/robi/balance?username=demo-client" \
-  -H "Authorization: Bearer demo-token-123"
+curl "http://localhost:8888/api/robi/balance?username=demo" \
+  -H "Authorization: Bearer demo"
+```
+
+```bash
+curl -X POST http://localhost:8888/api/us-smsc/v1/auth/token \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"demo","clientId":"demo","clientSecret":"demo"}'
 ```

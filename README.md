@@ -12,8 +12,6 @@ Enterprise-structured React + Netlify mock platform for testing telecom SMS API 
 
 ## Operator API Coverage
 
-The sandbox behavior is implemented from source specs stored in `docs/mno/` and extracted references in `docs/extracted/`.
-
 Supported providers:
 
 - Grameenphone (CMP v3)
@@ -21,6 +19,7 @@ Supported providers:
 - Robi adaReach (latest token-based API)
 - Robi adaReach (legacy V2 style endpoints)
 - Teletalk (CHUNK SMS)
+- United States Telco SMSC (mock API suite)
 
 ## High-Level Architecture
 
@@ -98,6 +97,13 @@ npm run dev:netlify
 ### Teletalk
 
 - `POST /api/teletalk/jlinktbls.php`
+
+### United States Telco SMSC (Mock)
+
+- `POST /api/us-smsc/v1/auth/token`
+- `POST /api/us-smsc/v1/messages/send`
+- `GET /api/us-smsc/v1/messages/status`
+- `GET /api/us-smsc/v1/accounts/balance`
 
 ## Documentation Pack
 

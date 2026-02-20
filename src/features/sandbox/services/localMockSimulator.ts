@@ -2,6 +2,8 @@ import type { ApiTemplate, RequestExecutionResult } from "../types";
 
 const DELIVERY_STATES = ["Delivered", "UnDelivered", "Delivery Pending"];
 const ROBI_STATUS_TEXT = ["Successfully transmitted", "Undelivered", "Delivery pending"];
+const US_CARRIERS = ["verizon", "att", "tmobile", "uscellular"];
+const US_DELIVERY_STATES = ["DELIVERED", "UNDELIVERED", "PENDING"];
 
 const localResponse = (
   statusCode: number,
@@ -402,6 +404,156 @@ const handleRobiBalance = (
   });
 };
 
+const usUnauthorized = (): RequestExecutionResult => {
+  return localResponse(401, "Unauthorized", {
+    status: "FAILED",
+    errorCode: "US1501",
+    description: "Invalid or expired access token",
+  });
+};
+
+const handleUsToken = (payload: Record<string, unknown>): RequestExecutionResult => {
+  if (
+    !asString(payload.username) ||
+    !asString(payload.password) ||
+    !asString(payload.clientId) ||
+    !asString(payload.clientSecret)
+  ) {
+    return localResponse(400, "Bad Request", {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing required authentication parameter",
+    });
+  }
+
+  return localResponse(200, "OK", {
+    status: "SUCCESS",
+    tokenType: "Bearer",
+    accessToken: `us-access-${randomDigits(24)}`,
+    refreshToken: `us-refresh-${randomDigits(24)}`,
+    expiresIn: 3600,
+    scope: "sms.submit sms.status account.balance",
+  });
+};
+
+const handleUsSendSms = (
+  headers: Record<string, string>,
+  payload: Record<string, unknown>,
+): RequestExecutionResult => {
+  const token = bearerToken(headers);
+  if (!token || token.includes("expired")) {
+    return usUnauthorized();
+  }
+
+  const recipients = asArray(payload.msisdn);
+  const accountId = asString(payload.accountId);
+  const senderId = asString(payload.senderId);
+  const content = asString(payload.content);
+  const carrier = asString(payload.carrier).toLowerCase();
+  const normalizedCarrier = US_CARRIERS.includes(carrier) ? carrier : "verizon";
+  const clientMessageId = asString(payload.clientMessageId) || "demo";
+
+  if (!accountId || !senderId || !content || recipients.length === 0) {
+    return localResponse(400, "Bad Request", {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing required message parameter",
+      clientMessageId,
+    });
+  }
+
+  const messageRateUsd = 0.0075;
+  const msgCount = recipients.length;
+  const segmentCount = Math.max(1, Math.ceil(content.length / 160));
+  const totalCost = messageRateUsd * msgCount * segmentCount;
+
+  return localResponse(200, "OK", {
+    status: "SUCCESS",
+    description: "Message accepted by US SMSC mock gateway",
+    accountId,
+    carrier: normalizedCarrier,
+    providerMessageId: `USSMS${nowCompact()}${randomDigits(6)}`,
+    clientMessageId,
+    segmentCount,
+    msgCount,
+    acceptedRecipients: recipients,
+    messageRateUsd: messageRateUsd.toFixed(4),
+    totalCostUsd: totalCost.toFixed(4),
+    remainingBalanceUsd: (1000 - totalCost).toFixed(4),
+    acceptedAt: new Date().toISOString(),
+    errorCode: 0,
+  });
+};
+
+const handleUsStatus = (
+  headers: Record<string, string>,
+  url: URL,
+): RequestExecutionResult => {
+  const token = bearerToken(headers);
+  if (!token || token.includes("expired")) {
+    return usUnauthorized();
+  }
+
+  const providerMessageId = asString(url.searchParams.get("providerMessageId"));
+  const msisdn = asString(url.searchParams.get("msisdn"));
+  const carrier = asString(url.searchParams.get("carrier")).toLowerCase();
+  const normalizedCarrier = US_CARRIERS.includes(carrier) ? carrier : "verizon";
+
+  if (!providerMessageId || !msisdn) {
+    return localResponse(400, "Bad Request", {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing required status lookup parameter",
+    });
+  }
+
+  const deliveryStatus = randomFrom(US_DELIVERY_STATES, "DELIVERED");
+  const isFinal = deliveryStatus !== "PENDING";
+
+  return localResponse(200, "OK", {
+    status: "SUCCESS",
+    carrier: normalizedCarrier,
+    providerMessageId,
+    msisdn,
+    deliveryStatus,
+    carrierStatusCode: isFinal ? "000" : "102",
+    finalStatus: isFinal,
+    submittedAt: new Date(Date.now() - 180000).toISOString(),
+    lastUpdatedAt: new Date().toISOString(),
+    errorCode: 0,
+  });
+};
+
+const handleUsBalance = (
+  headers: Record<string, string>,
+  url: URL,
+): RequestExecutionResult => {
+  const token = bearerToken(headers);
+  if (!token || token.includes("expired")) {
+    return usUnauthorized();
+  }
+
+  const accountId = asString(url.searchParams.get("accountId"));
+  if (!accountId) {
+    return localResponse(400, "Bad Request", {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing accountId parameter",
+    });
+  }
+
+  return localResponse(200, "OK", {
+    status: "SUCCESS",
+    accountId,
+    currency: "USD",
+    availableBalanceUsd: (1000 + Math.random() * 250).toFixed(4),
+    reservedBalanceUsd: (5 + Math.random() * 15).toFixed(4),
+    lowBalanceThresholdUsd: "50.0000",
+    updatedAt: new Date().toISOString(),
+    errorCode: 0,
+  });
+};
+
 const legacyFailure = (errorCode: number, errorText: string): Record<string, unknown> => ({
   MessageID: 0,
   Status: -1,
@@ -622,6 +774,22 @@ export const simulateLocalMockResponse = (
 
     if (path.endsWith("/api/teletalk/jlinktbls.php")) {
       return handleTeletalk(payload);
+    }
+
+    if (path.endsWith("/api/us-smsc/v1/auth/token")) {
+      return handleUsToken(payload);
+    }
+
+    if (path.endsWith("/api/us-smsc/v1/messages/send")) {
+      return handleUsSendSms(headers, payload);
+    }
+
+    if (path.endsWith("/api/us-smsc/v1/messages/status")) {
+      return handleUsStatus(headers, url);
+    }
+
+    if (path.endsWith("/api/us-smsc/v1/accounts/balance")) {
+      return handleUsBalance(headers, url);
     }
 
     return localResponse(404, "Not Found", {

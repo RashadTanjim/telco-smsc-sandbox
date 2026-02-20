@@ -15,7 +15,4 @@ Purpose: Local run commands, CI expectations, and Netlify deployment/run operati
 
 ## Source Materials
 
-Operator source specifications used to build mocks are stored in:
-
-- `docs/mno/` (original PDF/DOCX specs)
-- `docs/extracted/` (text-extracted reference for implementation)
+Operator mocks in this repository are based on internal/reference specs, but the original source documents are intentionally not committed to this project.

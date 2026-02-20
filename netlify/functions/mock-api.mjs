@@ -17,6 +17,10 @@ const ROUTES = [
   "robi-v2/sendtextmultimessage",
   "robi-v2/getmessagestatus",
   "teletalk/jlinktbls.php",
+  "us-smsc/v1/auth/token",
+  "us-smsc/v1/messages/send",
+  "us-smsc/v1/messages/status",
+  "us-smsc/v1/accounts/balance",
 ];
 
 const DELIVERY_STATES = ["Delivered", "UnDelivered", "Delivery Pending"];
@@ -25,6 +29,8 @@ const ROBI_STATUS_TEXT = [
   "Undelivered",
   "Delivery pending",
 ];
+const US_CARRIERS = ["verizon", "att", "tmobile", "uscellular"];
+const US_DELIVERY_STATES = ["DELIVERED", "UNDELIVERED", "PENDING"];
 
 const jsonResponse = (statusCode, payload) => ({
   statusCode,
@@ -369,6 +375,146 @@ const handleRobiBalance = (event, query) => {
   });
 };
 
+const usUnauthorizedResponse = () =>
+  jsonResponse(401, {
+    status: "FAILED",
+    errorCode: "US1501",
+    description: "Invalid or expired access token",
+  });
+
+const handleUsTokenGen = (payload) => {
+  if (
+    !cleanString(payload.username) ||
+    !cleanString(payload.password) ||
+    !cleanString(payload.clientId) ||
+    !cleanString(payload.clientSecret)
+  ) {
+    return jsonResponse(400, {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing required authentication parameter",
+    });
+  }
+
+  return jsonResponse(200, {
+    status: "SUCCESS",
+    tokenType: "Bearer",
+    accessToken: `us-access-${randomDigits(24)}`,
+    refreshToken: `us-refresh-${randomDigits(24)}`,
+    expiresIn: 3600,
+    scope: "sms.submit sms.status account.balance",
+  });
+};
+
+const handleUsSendSms = (event, payload) => {
+  const token = bearerToken(event);
+  if (!token || token.includes("expired")) {
+    return usUnauthorizedResponse();
+  }
+
+  const recipients = valueToArray(payload.msisdn);
+  const accountId = cleanString(payload.accountId);
+  const senderId = cleanString(payload.senderId);
+  const content = cleanString(payload.content);
+  const carrier = cleanString(payload.carrier).toLowerCase();
+  const normalizedCarrier = US_CARRIERS.includes(carrier) ? carrier : "verizon";
+  const clientMessageId = cleanString(payload.clientMessageId) || "demo";
+
+  if (!accountId || !senderId || !content || recipients.length === 0) {
+    return jsonResponse(400, {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing required message parameter",
+      clientMessageId,
+    });
+  }
+
+  const messageRateUsd = 0.0075;
+  const msgCount = recipients.length;
+  const segmentCount = Math.max(1, Math.ceil(content.length / 160));
+  const totalCost = messageRateUsd * msgCount * segmentCount;
+
+  return jsonResponse(200, {
+    status: "SUCCESS",
+    description: "Message accepted by US SMSC mock gateway",
+    accountId,
+    carrier: normalizedCarrier,
+    providerMessageId: `USSMS${nowCompact()}${randomDigits(6)}`,
+    clientMessageId,
+    segmentCount,
+    msgCount,
+    acceptedRecipients: recipients,
+    messageRateUsd: messageRateUsd.toFixed(4),
+    totalCostUsd: totalCost.toFixed(4),
+    remainingBalanceUsd: (1000 - totalCost).toFixed(4),
+    acceptedAt: new Date().toISOString(),
+    errorCode: 0,
+  });
+};
+
+const handleUsStatus = (event, query) => {
+  const token = bearerToken(event);
+  if (!token || token.includes("expired")) {
+    return usUnauthorizedResponse();
+  }
+
+  const providerMessageId = cleanString(query.providerMessageId);
+  const msisdn = cleanString(query.msisdn);
+  const carrier = cleanString(query.carrier).toLowerCase();
+  const normalizedCarrier = US_CARRIERS.includes(carrier) ? carrier : "verizon";
+
+  if (!providerMessageId || !msisdn) {
+    return jsonResponse(400, {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing required status lookup parameter",
+    });
+  }
+
+  const deliveryStatus = randomFrom(US_DELIVERY_STATES, "DELIVERED");
+  const isFinal = deliveryStatus !== "PENDING";
+
+  return jsonResponse(200, {
+    status: "SUCCESS",
+    carrier: normalizedCarrier,
+    providerMessageId,
+    msisdn,
+    deliveryStatus,
+    carrierStatusCode: isFinal ? "000" : "102",
+    finalStatus: isFinal,
+    submittedAt: new Date(Date.now() - 180000).toISOString(),
+    lastUpdatedAt: new Date().toISOString(),
+    errorCode: 0,
+  });
+};
+
+const handleUsBalance = (event, query) => {
+  const token = bearerToken(event);
+  if (!token || token.includes("expired")) {
+    return usUnauthorizedResponse();
+  }
+
+  const accountId = cleanString(query.accountId);
+  if (!accountId) {
+    return jsonResponse(400, {
+      status: "FAILED",
+      errorCode: "US1505",
+      description: "Missing accountId parameter",
+    });
+  }
+
+  return jsonResponse(200, {
+    status: "SUCCESS",
+    accountId,
+    currency: "USD",
+    availableBalanceUsd: (1000 + Math.random() * 250).toFixed(4),
+    reservedBalanceUsd: (5 + Math.random() * 15).toFixed(4),
+    lowBalanceThresholdUsd: "50.0000",
+    updatedAt: new Date().toISOString(),
+    errorCode: 0,
+  });
+};
+
 const toLegacyPayload = (event, payload) => ({
   ...removeRouteFromQuery(event.queryStringParameters),
   ...payload,
@@ -582,6 +728,22 @@ export const handler = async (event) => {
 
   if (route === "teletalk/jlinktbls.php") {
     return handleTeletalk(event, payload);
+  }
+
+  if (route === "us-smsc/v1/auth/token") {
+    return handleUsTokenGen(payload);
+  }
+
+  if (route === "us-smsc/v1/messages/send") {
+    return handleUsSendSms(event, payload);
+  }
+
+  if (route === "us-smsc/v1/messages/status") {
+    return handleUsStatus(event, query);
+  }
+
+  if (route === "us-smsc/v1/accounts/balance") {
+    return handleUsBalance(event, query);
   }
 
   return jsonResponse(404, {
